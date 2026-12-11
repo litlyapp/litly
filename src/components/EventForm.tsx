@@ -503,8 +503,18 @@ export default function EventForm({ organizerId, initialData, eventId, seriesCon
     return null;
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // Read the intent from the button that actually submitted the form.
+    // Setting state in the buttons' onClick isn't enough: the submit fires in
+    // the same click, so this handler would still see the previous render's
+    // value (Save draft could publish; a first Post could save a draft).
+    // No submitter (programmatic submit) → save as draft, the safe default;
+    // a live event being edited always stays published.
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+    const intentAttr = submitter?.dataset.intent;
+    const publishIntent = isEditing && !isDraft ? true : intentAttr === "publish";
+    setPublishIntent(publishIntent);
     const validationError = validate();
     if (validationError) {
       setError(validationError);
@@ -1541,7 +1551,7 @@ export default function EventForm({ organizerId, initialData, eventId, seriesCon
           <button
             type="submit"
             disabled={loading}
-            onClick={() => setPublishIntent(true)}
+            data-intent="publish"
             className="flex-1 bg-orange text-cream font-semibold rounded-full py-3 hover:bg-orange/90 transition disabled:opacity-60"
           >
             {loading ? "Saving…" : "Save changes"}
@@ -1552,7 +1562,7 @@ export default function EventForm({ organizerId, initialData, eventId, seriesCon
             <button
               type="submit"
               disabled={loading || (hasStrongDupe && !dupeAck)}
-              onClick={() => setPublishIntent(true)}
+              data-intent="publish"
               className="flex-1 bg-orange text-cream font-semibold rounded-full py-3 hover:bg-orange/90 transition disabled:opacity-60"
             >
               {loading && publishIntent ? "Posting…" : "Post event"}
@@ -1560,7 +1570,7 @@ export default function EventForm({ organizerId, initialData, eventId, seriesCon
             <button
               type="submit"
               disabled={loading}
-              onClick={() => setPublishIntent(false)}
+              data-intent="draft"
               className="px-6 py-3 rounded-full border border-cream/20 text-cream-muted hover:text-cream hover:border-cream/40 transition"
             >
               {loading && !publishIntent ? "Saving…" : "Save draft"}
